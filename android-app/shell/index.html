@@ -4947,7 +4947,7 @@ g.add(m,spr(glowTex,11563263,2.6,2.6,0,0,0),spr(glowTex,16777215,.8,.8,0,0,0))
 g.position.set(x,y,z)
 scene.add(g)
 pickups.push({k:"shard",o:g,m,y,id,ph:0,alive:true})}function collectShard(p){SEC.shards++
-SEC.got.push(p.id)
+try{fvSay("f_shard",5)}catch(e){}SEC.got.push(p.id)
 burst(p.o.position.clone(),14199039,40,8,.7)
 burst(p.o.position.clone(),16777215,16,5,.4)
 sfx.life()
@@ -5209,7 +5209,7 @@ const sky=spr(glowTex,11569919,60,60,0,0,0)
 sky.position.set(BX,BY-14,-22)
 scene.add(sky)}function enterBonus(){if(SEC.bonus||P.dead)return
 SEC.bonus=true
-SEC.retCk=checkpoint.clone()
+try{setTimeout((()=>fvSay("f_secret",30)),1200)}catch(e){}SEC.retCk=checkpoint.clone()
 SEC.ret=(SEC.bonusPad.ret||SEC.bonusPad.p.clone().add(V3(0,.1,-1.6))).clone()
 sfx.check()
 blip(400,1600,.5,"sine",.08)
@@ -6538,6 +6538,7 @@ if(CINE.def&&CINE.def.end)CINE.def.end()
 const cb=CINE.cb
 CINE.cb=null
 if(cb)cb()}const VO={},VO_OK={}
+const VO_HAVE=new Set(["b101","b102","b201","b202","b203","b204","b205","b206","b207","b301","b302","b303","b304","b305","b306","b307","b308","b309","br01","br02","br03","br04","br05","br06","br07","br08","br09","br10","br11","br12","br13","br14","br15","br16","c10","c11","c12","c13","c14","c4","c5","c6","c7","c8","c9","e1","e2","e3","fl01","fl02","fl03","fl04","fl05","fl06","fl07","fl08","fl09","fl10","fl11","flint/f_apple","flint/f_archive_out","flint/f_blast_big","flint/f_boss_down","flint/f_boss_enter1","flint/f_boss_enter2","flint/f_boss_hit","flint/f_boss_win","flint/f_charge","flint/f_closecall","flint/f_combo","flint/f_dark","flint/f_death","flint/f_extralife","flint/f_help","flint/f_hurt1","flint/f_hurt2","flint/f_hurt3","flint/f_jump1","flint/f_jump2","flint/f_land_big","flint/f_level_win1","flint/f_level_win2","flint/f_lowhp","flint/f_npc_hi","flint/f_orbs","flint/f_secret","flint/f_shard","flint/f_spin1","flint/f_spin2","flint/f_star_free","flint/f_start1","flint/f_start2","flint/f_vesper1","flint/f_view","flint/f_wallkick","flint/f_wallrun","flint/f_yawn","i1","i2","i3","i4","i5","i6","i7","m201","m202","m203","m204","m205","m206","m207","m208","m209","m210","m211","m212","m213","m401","m402","m403","n1","n2","n3","n4","n5","n6","nar1","nar2","nar3"])
 let voCur=null,voBus=null,voDry=null,voGen=0
 function voNodes(){if(!AC)return false
 if(voDry)return true
@@ -6573,7 +6574,9 @@ try{const ab=e.ab.slice(0)
 const p=AC.decodeAudioData(ab,done,(()=>done(null)))
 if(p&&p.catch)p.catch((()=>done(null)))}catch(x){done(null)}}))
 return e.dec}function preloadVO(keys){for(const k of keys){if(VO[k])continue
-const e=VO[k]={k}
+if(VO_HAVE.size&&!VO_HAVE.has(k)){VO[k]={k}
+VO_OK[k]=0
+continue}const e=VO[k]={k}
 e.ld=fetch("vo/"+k+".mp3").then((r=>{if(!r.ok)throw 0
 return r})).catch((()=>fetch("https://mickrodrigues.github.io/wicktail/play/vo/"+k+".mp3"))).then((r=>{if(!r.ok)throw 0
 return r.arrayBuffer()})).then((ab=>{e.ab=ab
@@ -6585,9 +6588,29 @@ if(!voNodes())return
 try{if(AC.state!=="running")AC.resume()
 const s=AC.createBufferSource()
 s.buffer=e.buf
-s.connect(/^([nmb]|nar)\d+$/.test(k)?voDry:voBus)
+s.connect(/^(c|i|e|vq|mt)\d+$/.test(k)?voBus:voDry)
 s.start(0)
-voCur=s}catch(x){}}const VO_CUT=new Set([])
+voCur=s
+voDuckOn(e.buf.duration)
+voHold(e.buf.duration)}catch(x){}}function voHold(dur){try{if(!CINE.on||!CINE.def||CINE.i<0)return
+const ls=CINE.def.lines
+let st=0
+for(let j=0;j<CINE.i;j++)st+=ls[j][2]
+const need=CINE.t-st+dur+.35
+if(need>ls[CINE.i][2])ls[CINE.i][2]=need}catch(x){}}let voDuck=null,voDuckN=0
+function voDuckOn(dur){try{if(!AC||!musicBus||!master)return
+if(!voDuck){voDuck=AC.createGain()
+musicBus.disconnect()
+musicBus.connect(voDuck)
+voDuck.connect(master)}const n=++voDuckN
+voDuck.gain.setTargetAtTime(.4,AC.currentTime,.08)
+setTimeout((()=>{if(n===voDuckN)voDuckOff()}),dur*1e3+200)}catch(x){}}function voDuckOff(){try{if(voDuck&&AC)voDuck.gain.setTargetAtTime(1,AC.currentTime,.35)}catch(x){}}function voWarm(){try{if(!AC)return
+for(const k in VO){const e=VO[k]
+if(e.ab&&!e.buf)voDecode(k)
+else if(!e.ab&&e.ld)e.ld.then((()=>voDecode(k)))}}catch(x){}}function preloadNpcVO(){try{if(typeof C2==="undefined"||!C2.npcs)return
+const ks=[]
+for(const n of C2.npcs)for(const l of n.lines||[])if(l[4])ks.push(l[4])
+preloadVO(ks)}catch(x){}}const VO_CUT=new Set([])
 function playVO(k){if(VO_CUT.has(k))return false
 const e=VO[k]
 if(!e||VO_OK[k]===0)return false
@@ -6596,7 +6619,8 @@ const gen=++voGen,t0=performance.now()
 if(e.buf){voStart(k,gen)
 return true}Promise.resolve(e.ld).then((()=>voDecode(k))).then((()=>{if(performance.now()-t0<5e3)voStart(k,gen)}))
 return true}function stopVO(){voGen++
-if(voCur){try{voCur.stop()}catch(e){}voCur=null}}function updCine(dt){{const h=HOLD.k||HOLD.pt||HOLD.pad
+if(voCur){try{voCur.stop()}catch(e){}voCur=null}voDuckN++
+voDuckOff()}function updCine(dt){{const h=HOLD.k||HOLD.pt||HOLD.pad
 CINE.hold=h?(CINE.hold||0)+dt:Math.max(0,(CINE.hold||0)-dt*3)
 const f=$("cHoldF")
 if(f)f.style.strokeDashoffset=113.1*(1-Math.min(1,CINE.hold/3))
@@ -7335,7 +7359,7 @@ if(voBus&&AC){voBus.gain.setTargetAtTime(1.15*SET.voice,AC.currentTime,.05)
 voDry.gain.setTargetAtTime(1.05*SET.voice,AC.currentTime,.05)}}))
 document.querySelectorAll(".stab").forEach((b=>b.addEventListener("click",(()=>{document.querySelectorAll(".stab").forEach((x=>x.classList.toggle("on",x===b)))
 document.querySelectorAll(".spane").forEach((p=>p.hidden=p.id!==b.dataset.tab))}))))
-sync()}function S2(){return MENU.g1||MENU.root||MENU.scene}const WT_VERSION="v1.31.0"
+sync()}function S2(){return MENU.g1||MENU.root||MENU.scene}const WT_VERSION="v1.32.0"
 try{const tv=document.getElementById("tVer")
 if(tv)tv.textContent="WICKTAIL "+WT_VERSION}catch(e){}const FEEDBACK_TO="wicktail.support@gmail.com"
 function sendFeedback(){const ua=navigator.userAgent
@@ -8796,7 +8820,7 @@ m.emissive.setHex(on?11540504:m.userData.e0)}))}))
 EP.flashing=on}if(boss.state==="sleep"){boss.obj.rotation.z=Math.sin(time*7)*.08
 boss.obj.userData.wob=1}else if(boss.obj.userData.wob){boss.obj.rotation.z=0
 boss.obj.userData.wob=0}}else EP.bossHp=null}catch(e){window.__epErr=String(e).slice(0,200)}}const VD={t:0,cb:null}
-function victoryDance(cb){fvSay(["f_level_win1","f_level_win2"],5)
+function victoryDance(cb){fvSay(LV===12?"f_archive_out":LV===14?"f_apple":LV>=10&&LV<=13&&Math.random()<.5?"f_star_free":["f_level_win1","f_level_win2"],5)
 VD.t=1.7
 VD.cb=cb
 P.vel.set(0,0,0)
@@ -9010,10 +9034,11 @@ const e=mkEnemy(key,kind,x,z,y,size,Object.assign({upd,pk:key},o))
 if(e&&kind==="shielded")e.shieldFront=true
 return e}const FV={buf:{},bad:{},cd:{},last:0}
 function fvLoad(k){if(FV.buf[k]||FV.bad[k]||!AC)return
-FV.buf[k]="ld"
+if(typeof VO_HAVE!=="undefined"&&VO_HAVE.size&&!VO_HAVE.has("flint/"+k)){FV.bad[k]=1
+return}FV.buf[k]="ld"
 fetch("vo/flint/"+k+".mp3").then((r=>{if(!r.ok)throw 0
 return r.arrayBuffer()})).then((ab=>AC.decodeAudioData(ab))).then((b=>{FV.buf[k]=b})).catch((()=>{FV.bad[k]=1
-delete FV.buf[k]}))}function fvSay(keys,cool=4,chance=1){try{if(!AC||Math.random()>chance)return
+delete FV.buf[k]}))}function fvSay(keys,cool=4,chance=1){try{if(!AC||typeof CINE!=="undefined"&&CINE.on||Math.random()>chance)return
 const arr=Array.isArray(keys)?keys:[keys]
 arr.forEach(fvLoad)
 const now=performance.now()/1e3
@@ -9025,12 +9050,35 @@ const k=ok[Math.floor(Math.random()*ok.length)]
 const s=AC.createBufferSource()
 s.buffer=FV.buf[k]
 s.playbackRate.value=.97+Math.random()*.06
-s.connect(typeof voBus!=="undefined"&&voBus?voBus:AC.destination)
+s.connect(typeof voNodes==="function"&&voNodes()&&voDry?voDry:AC.destination)
 s.start()
 FV.cd[g]=now+cool
 FV.last=now}catch(e){}}const FVW={hurt:0,spin:0,jb:0,hp:3,started:false,orbs:0,lives:0,boss:false,bossHp:null}
-function fvTick(){try{if(state!=="play")return
-if(!FVW.started){FVW.started=true
+function fvWarm(){try{if(!AC||FV.warm)return
+FV.warm=1
+if(typeof VO_HAVE!=="undefined")VO_HAVE.forEach((k=>{if(k.indexOf("flint/")===0)fvLoad(k.slice(6))}))}catch(e){}}function fvTick(){try{if(state!=="play")return
+fvWarm()
+if(FVW.L!==L){FVW.L=L
+FVW.started=false
+FVW.boss=false
+FVW.bossHp=null
+FVW.down=0
+FVW.won=0
+FVW.view=0
+FVW.y0=null
+FVW.orbT=[]
+FVW.orbN=P.orbs
+FVW.air=0}if(FVW.y0==null&&P.onGround)FVW.y0=P.pos.y
+if(!P.onGround)FVW.air+=1/60
+else FVW.air=0
+if(!FVW.view&&FVW.y0!=null&&P.onGround&&!inBoss&&P.pos.y>FVW.y0+14){FVW.view=1
+fvSay("f_view",999,.8)}if(P.orbs>FVW.orbN){const t=performance.now()/1e3
+for(let i=FVW.orbN;i<P.orbs;i++)FVW.orbT.push(t)
+FVW.orbT=FVW.orbT.filter((x=>t-x<4))
+if(FVW.orbT.length>=12){FVW.orbT=[]
+fvSay("f_orbs",45,.6)}}FVW.orbN=P.orbs
+if(typeof C2!=="undefined"&&C2.npcs)for(const n of C2.npcs){if(n&&n.near&&!n.fvHi){n.fvHi=1
+fvSay("f_npc_hi",20,.8)}}if(!FVW.started){FVW.started=true
 FVW.lives=P.lives
 setTimeout((()=>fvSay(FF.dark?"f_dark":["f_start1","f_start2"],30)),1800)}if(P.hurtT>FVW.hurt+.2&&!P.dead)fvSay(["f_hurt1","f_hurt2","f_hurt3"],1.2)
 FVW.hurt=P.hurtT||0
@@ -9041,10 +9089,12 @@ FVW.hp=P.hp
 if(P.lives>FVW.lives)fvSay("f_extralife",10)
 FVW.lives=P.lives
 if(inBoss&&!FVW.boss){FVW.boss=true
-setTimeout((()=>fvSay(["f_boss_enter1","f_boss_enter2"],60)),2500)}if(inBoss&&boss){if(FVW.bossHp!=null&&boss.hp<FVW.bossHp)fvSay("f_boss_hit",6,.6)
+setTimeout((()=>fvSay(LV===14?"f_vesper1":["f_boss_enter1","f_boss_enter2"],60)),2500)}if(inBoss&&boss){if(FVW.bossHp!=null&&boss.hp<FVW.bossHp)fvSay("f_boss_hit",6,.6)
 FVW.bossHp=boss.hp
 if(boss.state==="sleep"&&!FVW.down){FVW.down=1
-fvSay("f_boss_down",12,.7)}if(boss.state!=="sleep")FVW.down=0}}catch(e){}}let L1X=false
+fvSay("f_boss_down",12,.7)}if(boss.state!=="sleep")FVW.down=0
+if((boss.state==="dead"||boss.hp<=0)&&!FVW.won){FVW.won=1
+fvSay("f_boss_win",30)}}}catch(e){}}let L1X=false
 function l1Extras(){L1X=true
 return
 if(LV!==1||!CRS.paths||!CRS.paths[0])return
@@ -9336,7 +9386,7 @@ r.c.position.x+=Math.sin(a)*dt*4
 r.c.position.z+=Math.cos(a)*dt*4
 r.c.position.y=.14+Math.abs(Math.sin(r.t*14))*.2}if(r.t>3.6){r.state="gone"
 try{burst(V3(r.x+r.c.position.x,r.y+.6,r.z+r.c.position.z),16765562,10,3,.3)}catch(e){}scene.remove(r.c)
-rescueBubble(r,false)}}else if(r.state==="gone"&&r.t>8){for(const f of r.fly){f.m.visible=false}r.state="done"}}}window.__dbg={eh:(n,hp)=>{const c=document.createElement("canvas")
+rescueBubble(r,false)}}else if(r.state==="gone"&&r.t>8){for(const f of r.fly){f.m.visible=false}r.state="done"}}}window.__dbg={RL:()=>RL,eh:(n,hp)=>{const c=document.createElement("canvas")
 ehDraw(c,hp||3,hp||3,hp||3,n,0)
 return c.toDataURL()},ehn:()=>enemies.map((e=>ehName(e))),gr:(x,z,y)=>crsGround(x,z,y),act:()=>({actions,mixer:typeof mixer!=="undefined"?mixer:null,curAct}),zf:()=>window.__zf,shards:()=>pickups.filter((p=>p.k==="shard")).map((p=>p.id)),wz:(a,b,c,d,e,f,g,h)=>warnZone(a,b,c,d,e,f,g,h),lock:()=>{updLock()
 return lockT&&lockT.type==="bell"?lockT.i:lockT?"en":null},mkFoe:(a,b,c,d,e,f)=>mkFoe(a,b,c,d,e,f),crsAt:(a,b,c,d)=>crsAt(a,b,c,d),orbs:()=>orbsArr,spawnOrb:(a,b,c)=>spawnOrb(a,b,c),enemies:()=>enemies,MV:()=>MV}
@@ -9605,7 +9655,7 @@ if(o.name==="bbHead")e.bbH=o}))}const sp=e.cs==="rush"?16:e.cs==="wind"?0:5
 e.wph=(e.wph||0)+dt*sp
 e.bbL.forEach(((l,i)=>{l.rotation.x=Math.sin(e.wph+(i%2?Math.PI:0)+(i>1?Math.PI/2:0))*(e.cs==="rush"?.7:.25)}))
 if(e.bbH)e.bbH.rotation.x=e.cs==="wind"?.35:e.cs==="rush"?.25:Math.sin(time*2+e.ph)*.06
-if(e.cs==="wind"&&Math.random()<.4)try{emit(e.pos.clone().add(V3(Math.sin(e.face)*.4,.1,Math.cos(e.face)*.4)),{life:.5,size:.12,size1:.04,color:15911008,vx:R(-1,1),vy:R(.5,1.5),vz:R(-1,1)})}catch(_){}if(e.cs==="rush"&&Math.random()<.5)try{emit(e.pos.clone().setY(e.pos.y+.8),{life:.7,size:.1,size1:.03,color:15251536,vx:R(-.5,.5),vy:R(.2,.8),vz:R(-.5,.5),g:2})}catch(_){}}}const FOE_STYLE={balebutt:"trot",potlobber:"waddle",postbox:"hop",lampmole:"waddle",coggremlin:"skitter",cuckoo:"tick",crownguard:"march",emberpup:"trot",moonmite:"skitter",ticket:"march",rootsentry:"sway",inksquid:"hover",cindermoth:"flutter",starwarden:"hover"}
+if(e.cs==="wind"&&Math.random()<.4)try{emit(e.pos.clone().add(V3(Math.sin(e.face)*.4,.1,Math.cos(e.face)*.4)),{life:.5,size:.12,size1:.04,color:15911008,vx:R(-1,1),vy:R(.5,1.5),vz:R(-1,1)})}catch(_){}if(e.cs==="rush"&&Math.random()<.5)try{emit(e.pos.clone().setY(e.pos.y+.8),{life:.7,size:.1,size1:.03,color:15251536,vx:R(-.5,.5),vy:R(.2,.8),vz:R(-.5,.5),g:2})}catch(_){}}}const FOE_STYLE={balebutt:"trot",potlobber:"waddle",postbox:"hop",lampmole:"waddle",coggremlin:"skitter",cuckoo:"tick",crownguard:"march",emberpup:"trot",moonmite:"skitter",ticket:"march",rootsentry:"sway",inksquid:"hover",cindermoth:"flutter",starwarden:"march"}
 function foeAnimTick(dt){for(const e of enemies){const st=FOE_STYLE[e.pk]
 if(!st||!e.alive||!e.body)continue
 if(e.fa===undefined){e.fa=null
@@ -10120,6 +10170,99 @@ const to=V3(tx,fGroundY(tx,tz,P.pos.y),tz)
 try{blip(500,200,.2,"sine",.05)}catch(_){}fLob(e,fBlot(),to,{T:.9,arc:2.8,mark:"ink",fromY:(e.h||1)*.6,spin:2,land:(q,direct)=>{if(direct)fInk()
 try{burst(q.to.clone().setY(q.to.y+.2),2761840,12,3,.3,true)
 blip(260,120,.15,"sine",.05)}catch(_){}fHaz(q.to.x,q.to.y,q.to.z,{r:1.3,splat:"ink",v:q.v,rz:q.rz,T:4.5,slip:true})}})}}fSync(e)}
+function fFly(e,nx,nz){for(const s of solids){if(!s.alive)continue
+const t=s.type
+if(t!=="wall"&&t!=="block"&&t!=="gate")continue
+if(e.pos.y+.5<s.min.y||e.pos.y>s.max.y)continue
+if(overlapXZ(s,nx,nz,e.r||.5))return false}return true}FOE_AI.cindermoth=function(e,dt){const d=fD(e)
+e.cs=e.cs||"hover"
+e.ct=(e.ct==null?R(1.2,2.2):e.ct)-dt
+e.lean=0
+e.puff=1
+e.wag=0
+if(e.hx==null){e.hx=e.pos.x
+e.hz=e.pos.z
+e.gy=e.pos.y
+e.ca=Math.random()*6.28}const near=fOn()&&Math.hypot(P.pos.x-e.hx,P.pos.z-e.hz)<15
+const fly=(tx,tz,ty,sp)=>{const dx=tx-e.pos.x,dz=tz-e.pos.z,L=Math.hypot(dx,dz)
+if(L>.05){const st=Math.min(L,sp*dt),nx=e.pos.x+dx/L*st,nz=e.pos.z+dz/L*st
+if(fFly(e,nx,nz)){e.pos.x=nx
+e.pos.z=nz}}e.pos.y+=(ty-e.pos.y)*Math.min(1,dt*2.5)}
+if(e.cs==="hover"){e.ca+=dt*1.3
+const cx=near?P.pos.x:e.hx,cz=near?P.pos.z:e.hz,ty=(near?Math.max(P.pos.y,e.gy-2):e.gy)+2.6
+fly(cx+Math.cos(e.ca)*3.2,cz+Math.sin(e.ca)*3.2,ty,near?4.4:2.2)
+fTurn(e,dt,4)
+if(Math.random()<.15)try{emit(e.pos.clone().setY(e.pos.y+.45),{life:1,size:.09,size1:.02,color:pick([16747056,16760928,9075338]),vx:R(-.3,.3),vy:-.5,vz:R(-.3,.3)})}catch(_){}if(near&&d<10&&e.ct<=0){e.cs="fold"
+e.ct=.6
+try{blip(500,1250,.3,"triangle",.05)}catch(_){}}}else if(e.cs==="fold"){fTurn(e,dt,10)
+e.puff=.82
+e.lean=-.25
+e.pos.y+=dt*.7
+if(e.ct<=0){const dx=P.pos.x-e.pos.x,dz=P.pos.z-e.pos.z,L=Math.hypot(dx,dz)||1
+e.rd=V3(dx/L,0,dz/L)
+e.face=Math.atan2(dx,dz)
+e.dv=Math.max(9,L/.55)
+e.ty=fGroundY(P.pos.x,P.pos.z,P.pos.y)
+e.cs="dive"
+e.ct=1.1
+try{blip(900,300,.35,"sawtooth",.05)}catch(_){}}}else if(e.cs==="dive"){e.lean=.6
+e.puff=.8
+const nx=e.pos.x+e.rd.x*e.dv*dt,nz=e.pos.z+e.rd.z*e.dv*dt,hit=!fFly(e,nx,nz)
+if(!hit){e.pos.x=nx
+e.pos.z=nz}e.pos.y+=(e.ty+.15-e.pos.y)*Math.min(1,dt*5)
+fContact(e,1.1)
+if(Math.random()<.75)try{emit(e.pos.clone().setY(e.pos.y+.45),{life:.9,size:.3,size1:.65,color:pick([5918816,8022640,16742960]),normal:true,vx:R(-.3,.3),vy:R(.1,.5),vz:R(-.3,.3)})}catch(_){}if(hit||e.ct<=0){e.cs="stuck"
+e.ct=1.4
+e.dizzy=true
+const g=fGroundY(e.pos.x,e.pos.z,e.pos.y)
+if(g>e.pos.y-3)e.pos.y=g
+fDust(e.pos,9075328,8)
+try{blip(320,120,.2,"square",.05)}catch(_){}}}else if(e.cs==="stuck"){fStars(e)
+e.wag=Math.sin(time*40)*.14
+if(e.ct<=0){e.cs="hover"
+e.ct=R(2,3)
+e.dizzy=false}}fSync(e)}
+function fStarBolt(){return grp(spr(glowTex,16773832,.6,.6,0,0,0),spr(glowTex,13213951,1.3,1.3,0,0,0))}FOE_AI.starwarden=function(e,dt){const d=fD(e)
+e.cs=e.cs||"polish"
+e.ct=(e.ct==null?0:e.ct)-dt
+e.cd=(e.cd||0)-dt
+e.lean=0
+e.wag=0
+if(e.cs==="polish"){fTurn(e,dt,1.2)
+e.wag=Math.sin(time*6)*.05
+if(fOn()&&d<10){e.cs="bow"
+e.ct=1
+try{blip(660,880,.12,"triangle",.04)
+blip(880,1320,.16,"triangle",.04,.14)}catch(_){}}}else if(e.cs==="bow"){fTurn(e,dt,6)
+e.lean=e.ct>.5?.45*(1-(e.ct-.5)/.5):.45*(e.ct/.5)
+if(e.ct<=0)e.cs="march"}else if(e.cs==="march"){fTurn(e,dt,2.4)
+if(fOn()&&d>1.9&&d<14)fStep(e,Math.sin(e.face)*1.7,Math.cos(e.face)*1.7,dt)
+if(fOn()&&d<2.6&&e.cd<=0){e.cs="wind"
+e.ct=.45
+try{blip(400,700,.2,"square",.04)}catch(_){}}}else if(e.cs==="wind"){fTurn(e,dt,8)
+e.lean=-.25
+if(e.ct<=0){e.cs="bash"
+e.ct=.28}}else if(e.cs==="bash"){e.lean=.35
+fStep(e,Math.sin(e.face)*7,Math.cos(e.face)*7,dt)
+fContact(e,1.5)
+if(e.ct<=0){e.cs="march"
+e.cd=1.6}}else if(e.cs==="open"){fStars(e)
+e.lean=-.15
+if(e.ct<=0){e.cs="march"
+e.dizzy=false
+e.cd=.8}}fSync(e)}
+FOE_AI.starwarden.blk=(e,dir,stomp,force)=>{if(stomp||e.dizzy||e.cs==="polish"||e.cs==="bow")return false
+if(!fFront(e,dir))return false
+fClang(e)
+if(force){try{const from=e.pos.clone().setY(e.pos.y+(e.h||1.6)*.55).add(V3(Math.sin(e.face)*.8,0,Math.cos(e.face)*.8))
+const to=P.pos.clone().setY(P.pos.y+.8)
+const tmp={pos:from.clone().setY(from.y-(e.h||1.6)*.55),h:(e.h||1.6)*.55}
+fLob(tmp,fStarBolt(),to,{arc:0,T:Math.max(.25,from.distanceTo(to)/16),spin:0})
+blip(1500,2400,.12,"triangle",.05)}catch(_){}return true}e.cs="open"
+e.ct=2.4
+e.dizzy=true
+try{blip(900,400,.25,"square",.05)}catch(_){}if(dir){P.vel.x-=dir.x*4
+P.vel.z-=dir.z*4}return true}
 function foeBlock(e,dir,stomp,force){if(e.noBlk)return false
 const ai=FOE_AI[e.pk]
 if(!ai||!ai.blk)return false
@@ -16122,7 +16265,7 @@ makeCrate("lucky",2.6,50,1)
 spawnOrb(0,1.4,39.4)
 spawnOrb(-1.2,1.6,36.1)
 spawnOrb(.8,1.4,32.8)
-L.netF=npc("nettle",-3,-8.6,0,Math.PI/2,1.35,[["NETTLE COGFOOT","Oof! Thanks, apprentice. The Regent's thorns swallowed the end of my line, and me with it.",5.4,"talk"],["NETTLE COGFOOT","Here, I found these in the moss. Shiny things belong with lanterns. Now go and give that Regent a fright!",5.8,"point"]],{name:"NETTLE COGFOOT",after:()=>{for(let i=0;i<10;i++)spawnOrb(-3+R(-1,1),1.5,-8.6+R(-1,1),true)
+L.netF=npc("nettle",-3,-8.6,0,Math.PI/2,1.35,[["NETTLE COGFOOT","Oof! Thanks, apprentice. The Regent's thorns swallowed the end of my line, and me with it.",5.4,"talk","nc07"],["NETTLE COGFOOT","Here, I found these in the moss. Shiny things belong with lanterns. Now go and give that Regent a fright!",5.8,"point","nc08"]],{name:"NETTLE COGFOOT",after:()=>{for(let i=0;i<10;i++)spawnOrb(-3+R(-1,1),1.5,-8.6+R(-1,1),true)
 makeCrate("ward",-1,-10.5)}})
 if(L.netF)L.netF.said=true
 makeCrate("check",0,28.6)
@@ -16626,7 +16769,7 @@ if(ab){ab.mask.visible=false
 ab.g.visible=true}}}L.setup=()=>{setupAbbess()
 L.mara=npc("mara",3.4,5.2,3,-Math.PI/2,1.55,[["MARA WICKMEND","You made it through the stacks! Welcome to the Great Reading Hall.",4.8,"talk","m206"],["MARA WICKMEND","The reading court is at the far end, past the stepping slabs and the toppled shelves. That's where she keeps the star.",7.1,"point","m207"],["MARA WICKMEND","I'll fly ahead and wait for you by the statues.",3.4,"wave","m208"]],{name:"MARA WICKMEND",after:()=>showHint("CROSS THE GREAT READING HALL",2.6)})
 L.mara2=npc("mara",-3.6,-131,0,Math.PI/2,1.55,[],{name:"MARA WICKMEND",r:4,after:()=>showHint("CLIMB TO THE READING COURT",2.6)})}
-L.maraLines=()=>C2.pages>=3?[["MARA WICKMEND","You found all three pages. 'Please be loud.' Oh, Undine. She was so tired, little lantern.",9,"talk","m209"],["FLINT","Then let's be loud.",2.4],["MARA WICKMEND","Jump her rings and step out of her lunges. When she sinks, strike the mask. Maybe a little noise is exactly what she needs.",8.5,"point","m210"]]:[["MARA WICKMEND","The court is up those stairs. She's waiting in the middle of it, holding the star.",5.3,"talk","m211"],["MARA WICKMEND","Undine used to read to the whole village every Sunday. I wish I knew what changed her.",6.4,"talk","m212"],["MARA WICKMEND","Jump her rings and step out of her lunges. When she sinks, strike the mask.",5.6,"point","m213"]]
+L.maraLines=()=>C2.pages>=3?[["MARA WICKMEND","You found all three pages. 'Please be loud.' Oh, Undine. She was so tired, little lantern.",9,"talk","m209"],["FLINT","Then let's be loud.",2.4,null,"fl01"],["MARA WICKMEND","Jump her rings and step out of her lunges. When she sinks, strike the mask. Maybe a little noise is exactly what she needs.",8.5,"point","m210"]]:[["MARA WICKMEND","The court is up those stairs. She's waiting in the middle of it, holding the star.",5.3,"talk","m211"],["MARA WICKMEND","Undine used to read to the whole village every Sunday. I wish I knew what changed her.",6.4,"talk","m212"],["MARA WICKMEND","Jump her rings and step out of her lunges. When she sinks, strike the mask.",5.6,"point","m213"]]
 L.startBoss=()=>{if(L._pre===1)return
 const go=st=>{bossIntro(L.bossName)
 boss.reset()
@@ -16635,8 +16778,8 @@ boss.t=0
 if(st==="idle")showHint("JUMP HER RINGS · DODGE THE LUNGE · HIT HER MASK WHEN SHE SINKS",3.6)}
 if(L._pre===2||!ab){go("intro")
 return}L._pre=1
-const lines=[["ABBESS UNDERTOW","Shhh. This is a reading room.",3.2,null,"b201"],["FLINT","That star isn't yours! The sky road is fading without it.",3.6],["ABBESS UNDERTOW","Vesper Quill brought it to me. One star, and no one would ever borrow my books again. No noise. No late returns. Only the tide.",11.9,null,"b202"]]
-if(C2.pages>=3)lines.push(["FLINT","I read your diary. You wrote 'please be loud.'",3.4],["ABBESS UNDERTOW","...Then I shall drown that page as well.",3.4,null,"b203"])
+const lines=[["ABBESS UNDERTOW","Shhh. This is a reading room.",3.2,null,"b201"],["FLINT","That star isn't yours! The sky road is fading without it.",3.6,null,"fl02"],["ABBESS UNDERTOW","Vesper Quill brought it to me. One star, and no one would ever borrow my books again. No noise. No late returns. Only the tide.",11.9,null,"b202"]]
+if(C2.pages>=3)lines.push(["FLINT","I read your diary. You wrote 'please be loud.'",3.4,null,"fl03"],["ABBESS UNDERTOW","...Then I shall drown that page as well.",3.4,null,"b203"])
 lines.push(["ABBESS UNDERTOW","You are far too loud for my library, little lantern. Let me show you the quiet.",6.4,null,"b204"])
 const fl=()=>V3(P.pos.x,P.pos.y,P.pos.z)
 c2Scene(lines,((t,i)=>{const who=lines[i][0]
@@ -17415,7 +17558,7 @@ const q=at(r[0]+3,sd*(q0.p.w/2-1.05))
 c2Lore(q.x,q.y,q.z,-q.a,"THE WARDEN'S LOGBOOK · PAGE "+(k+1),LOG[k],{col:16752714,pageCol:16769200})}))
 {const r=tagRuns("bramble")[0]
 const q=at(r[0]+6,1.6)
-L.bramC=npc("bramble",q.x,q.z,q.y,-q.a-Math.PI/2,1.75,[["SIR BRAMBLE VALE","Ho there, small traveler! Sir Bramble Vale, knight of the Ember Road. Sit, warm your paws a moment.",6,"talk"],["SIR BRAMBLE VALE","Headed for the Crossing? Then take this. An apple, for the road.",4.4,"give"],["FLINT","Thanks! I'll save it for later.",2.4],["SIR BRAMBLE VALE","Wise. Apples taste better after a victory.",3.2,"talk"],["SIR BRAMBLE VALE","Baroness Cinderwing was Warden of this road. She flew travelers over the fire river through every storm. Then Vesper Quill gave her a star.",7.6,"talk"],["SIR BRAMBLE VALE","Now she seals the Crossing and calls everyone a thief. Her Soot Squires charge in straight lines: step aside, then strike while they skid.",7.4,"point"],["SIR BRAMBLE VALE","Her old logbook is scattered on the stands along the road. And there's a portal at the end. I'll take the bridge supports and meet you at the watchtower.",7.6,"wave"]],{name:"SIR BRAMBLE VALE",r:4.4,after:()=>{try{localStorage.setItem("wt-apple","1")}catch(e){}banner("BRAMBLE'S APPLE","SAVED FOR LATER")
+L.bramC=npc("bramble",q.x,q.z,q.y,-q.a-Math.PI/2,1.75,[["SIR BRAMBLE VALE","Ho there, small traveler! Sir Bramble Vale, knight of the Ember Road. Sit, warm your paws a moment.",6,"talk","br01"],["SIR BRAMBLE VALE","Headed for the Crossing? Then take this. An apple, for the road.",4.4,"give","br02"],["FLINT","Thanks! I'll save it for later.",2.4,null,"fl04"],["SIR BRAMBLE VALE","Wise. Apples taste better after a victory.",3.2,"talk","br03"],["SIR BRAMBLE VALE","Baroness Cinderwing was Warden of this road. She flew travelers over the fire river through every storm. Then Vesper Quill gave her a star.",7.6,"talk","br04"],["SIR BRAMBLE VALE","Now she seals the Crossing and calls everyone a thief. Her Soot Squires charge in straight lines: step aside, then strike while they skid.",7.4,"point","br05"],["SIR BRAMBLE VALE","Her old logbook is scattered on the stands along the road. And there's a portal at the end. I'll take the bridge supports and meet you at the watchtower.",7.6,"wave","br06"]],{name:"SIR BRAMBLE VALE",r:4.4,after:()=>{try{localStorage.setItem("wt-apple","1")}catch(e){}banner("BRAMBLE'S APPLE","SAVED FOR LATER")
 showHint("FOLLOW THE EMBER ROAD · READ THE LOGBOOK",3)}})}for(const tg of["sq1","sq2"]){const r=tagRuns(tg)[0]
 if(!r)continue
 const q=at(r[1]-2,0)
@@ -17697,9 +17840,9 @@ s.lz=ACZ+clamp(P.pos.z+Math.cos(a)*3.4-ACZ,-11,11)}if(s.k==="dive"){const pa=Mat
 s.ang=pa+Math.PI+R(-.55,.55)
 s.from=[CW.x,CW.z,CW.h]}}L.setup=()=>{setupCw()
 L.bram2=npc("bramble",-5,-53.4,BY,Math.PI/2,1.75,[],{name:"SIR BRAMBLE VALE",r:4.2,after:()=>showHint("ON TO THE BROKEN SPAN",2.6)})}
-L.bramLines=()=>{const a=[["SIR BRAMBLE VALE","Through a portal, eh? I took the old bridge supports. Knights don't fit through portals.",5.4,"talk"],["SIR BRAMBLE VALE","The span is broken past here, then it's the stair up to her courtyard.",4.2,"point"]]
-if(C2.pages>=3)a.push(["SIR BRAMBLE VALE","You read her logbook? 'Not even Bramble.' Hm. She never could admit she was tired.",5.6,"talk"])
-a.push(["SIR BRAMBLE VALE","When she folds her wings, she's about to dive. Find the red line and step off it. While her blade is stuck in the stones, that's your moment.",7.4,"talk"])
+L.bramLines=()=>{const a=[["SIR BRAMBLE VALE","Through a portal, eh? I took the old bridge supports. Knights don't fit through portals.",5.4,"talk","br07"],["SIR BRAMBLE VALE","The span is broken past here, then it's the stair up to her courtyard.",4.2,"point","br08"]]
+if(C2.pages>=3)a.push(["SIR BRAMBLE VALE","You read her logbook? 'Not even Bramble.' Hm. She never could admit she was tired.",5.6,"talk","br09"])
+a.push(["SIR BRAMBLE VALE","When she folds her wings, she's about to dive. Find the red line and step off it. While her blade is stuck in the stones, that's your moment.",7.4,"talk","br10"])
 return a}
 L.startBoss=()=>{if(L._pre===1)return
 const go=st=>{bossIntro(L.bossName)
@@ -17709,8 +17852,8 @@ boss.t=0
 if(st==="idle")showHint("WATCH THE RED LINES · STRIKE WHEN HER BLADE STICKS",3.6)}
 if(L._pre===2||!cw){go("intro")
 return}L._pre=1
-const lines=[["BARONESS CINDERWING","So the little light crossed my bridge after all.",3.7,null,"b303"],["FLINT","Travelers need this crossing. And the sky needs that star.",3.6],["BARONESS CINDERWING","Vesper's star keeps my fire burning! Without it my bridge falls, and everyone on it falls too!",7,null,"b304"]]
-if(C2.pages>=3)lines.push(["FLINT","Your logbook says the star feels heavier every night.",3.4],["BARONESS CINDERWING","...Silence!",2,null,"b305"])
+const lines=[["BARONESS CINDERWING","So the little light crossed my bridge after all.",3.7,null,"b303"],["FLINT","Travelers need this crossing. And the sky needs that star.",3.6,null,"fl05"],["BARONESS CINDERWING","Vesper's star keeps my fire burning! Without it my bridge falls, and everyone on it falls too!",7,null,"b304"]]
+if(C2.pages>=3)lines.push(["FLINT","Your logbook says the star feels heavier every night.",3.4,null,"fl06"],["BARONESS CINDERWING","...Silence!",2,null,"b305"])
 lines.push(["BARONESS CINDERWING","En garde, lantern-bearer. Watch the red lines... if you can.",5.6,null,"b306"])
 c2Scene(lines,((t,i)=>{const who=lines[i][0]
 const A=V3(CW.x,AY+CW.h+3,CW.z)
@@ -17925,7 +18068,7 @@ CW.h=lerp(CW.h,0,Math.min(1,dt*3))
 if(b.t>1.4&&!b.cine){b.cine=1
 let br=c2Make("bramble",1.75)
 if(br){br.g.position.set(0,AY,-133)
-scene.add(br.g)}const lines=[["BARONESS CINDERWING","...The star was never holding up my bridge. It was only burning me.",4.8,null,"b307"],["SIR BRAMBLE VALE","The bridge always stood because you kept it, Baroness. The lamps were yours to light.",5.4],["BARONESS CINDERWING","Bramble... you old fool. You kept them lit for me.",5.6,null,"b308"],["BARONESS CINDERWING","Take the star, little lantern. Let the travelers cross again.",4.8,null,"b309"]]
+scene.add(br.g)}const lines=[["BARONESS CINDERWING","...The star was never holding up my bridge. It was only burning me.",4.8,null,"b307"],["SIR BRAMBLE VALE","The bridge always stood because you kept it, Baroness. The lamps were yours to light.",5.4,null,"br11"],["BARONESS CINDERWING","Bramble... you old fool. You kept them lit for me.",5.6,null,"b308"],["BARONESS CINDERWING","Take the star, little lantern. Let the travelers cross again.",4.8,null,"b309"]]
 c2Scene(lines,((t,i)=>{const sp=lines[i][0]
 if(sp==="SIR BRAMBLE VALE"&&br){const bp=br.g.position
 return[V3(bp.x+2.6,AY+2.2,bp.z-3.6),V3(bp.x,AY+1.4,bp.z)]}return[V3(CW.x+2.4,AY+2.8,CW.z+5.6),V3(CW.x,AY+2,CW.z)]}),(()=>{b.freed=true
@@ -18051,7 +18194,9 @@ spawnShard(-5,BY+.4,-7.2,"supports")
 makeCrate("check",0,-48.5,BY)
 makeCrate("crate",4,-60,BY)
 makeCrate("boom",-4,-60,BY)
-for(const[x,z]of[[-1.2,-73.2],[1.4,-77.6],[-1,-82],[.6,-86.4]])spawnOrb(x,BY+1.4,z)
+try{const sg=sigFoe()
+if(sg){sg(0,-64,BY)
+sg(0,-104,BY)}}catch(e){}for(const[x,z]of[[-1.2,-73.2],[1.4,-77.6],[-1,-82],[.6,-86.4]])spawnOrb(x,BY+1.4,z)
 squire(0,-97,BY)
 squire(0,-112,BY)
 makeCrate("crate",-5.2,-102)
@@ -18630,7 +18775,7 @@ try{if(AC)noise(AC.currentTime,.6,.3,"highpass",3e3,sfxBus)
 for(let n=0;n<6;n++)blip(3e3+Math.random()*2e3,1800,.08,"triangle",.04,n*.04)}catch(e){}shakeT=Math.max(shakeT,.4)
 burst(V3(0,9.8,-104.4),gold,24,7,.5)
 showHint("THE SEAL SHATTERS · ON TO THE OBSERVATORY",2.4)
-if(L.bramT)L.bramT.lines=[["SIR BRAMBLE VALE","Ha! Square on the seal. Up you go, little lantern. I'll hold the terrace.",4.6,"point"]],L.bramT.said=false}}else{TEL.ht=Math.max(0,(TEL.ht||0)-dt*.8)
+if(L.bramT)L.bramT.lines=[["SIR BRAMBLE VALE","Ha! Square on the seal. Up you go, little lantern. I'll hold the terrace.",4.6,"point","br12"]],L.bramT.said=false}}else{TEL.ht=Math.max(0,(TEL.ht||0)-dt*.8)
 const k=Math.min(1,TEL.ht/1.4)
 TEL.slens.material.emissive.setRGB(.1+k*1.2,.04+k*.9,.16+k*.6)
 TEL.crack.material.opacity=Math.max(0,(k-.25)/.75)}}}{for(const[x,y,z,w,h,d,rx,rz]of[[-2,4.6,-89.5,3.6,3.2,3.2,.2,.15],[1.9,5,-90.2,3.4,3.6,3,-.15,.25],[0,7.4,-89.8,4.4,2.2,2.6,.3,-.1],[-3.4,3.8,-87.6,1.8,1.6,1.8,.4,.5],[3.2,3.7,-87.4,1.6,1.4,1.6,-.3,.2]]){const m=new THREE.Mesh(kBoxGeo(w,h,d,2.2),side)
@@ -18704,7 +18849,7 @@ st.position.set(q.x,q.y+5.5+i*.4,q.z)
 scene.add(st)
 RSTARS.push({g:st,y:q.y+5.5+i*.4,ph:i})}}{const r=tagRuns("allies")[0]
 const P0=at(r[0]+8,2.6),P1=at(r[0]+10,-2.6),P2=at(r[0]+12,2.4)
-L.netC=npc("nettle",P0.x,P0.z,P0.y,-P0.a-Math.PI/2,1.35,[["NETTLE COGFOOT","There you are! Four stars back in the sky, and look what they made: a road straight to Vesper's door!",6.2,"wave"],["MARA WICKMEND","The Railway Star, the Forest Star, the Archive Star and the Ember Star. They're stitching the sky road back together.",8.6,null,"m401"],["SIR BRAMBLE VALE","Every guardian you faced was someone Vesper talked into keeping a star. He's the one holding the rest.",6.2],["NETTLE COGFOOT","His Orbit Imps swing a star around themselves. Wait for the star to pass, then hop inside the ring and bop 'em.",6.6,"point"],["FLINT","Let's bring the rest of the stars home.",2.8],["SIR BRAMBLE VALE","Go on, small traveler. And don't forget that apple.",3.6]],{name:"NETTLE COGFOOT",r:4.6,after:()=>{showHint("FOLLOW THE STAR ROAD · READ VESPER'S CHARTS",3)}})
+L.netC=npc("nettle",P0.x,P0.z,P0.y,-P0.a-Math.PI/2,1.35,[["NETTLE COGFOOT","There you are! Four stars back in the sky, and look what they made: a road straight to Vesper's door!",6.2,"wave","nc09"],["MARA WICKMEND","The Railway Star, the Forest Star, the Archive Star and the Ember Star. They're stitching the sky road back together.",8.6,null,"m401"],["SIR BRAMBLE VALE","Every guardian you faced was someone Vesper talked into keeping a star. He's the one holding the rest.",6.2,null,"br13"],["NETTLE COGFOOT","His Orbit Imps swing a star around themselves. Wait for the star to pass, then hop inside the ring and bop 'em.",6.6,"point","nc10"],["FLINT","Let's bring the rest of the stars home.",2.8,null,"fl07"],["SIR BRAMBLE VALE","Go on, small traveler. And don't forget that apple.",3.6,null,"br14"]],{name:"NETTLE COGFOOT",r:4.6,after:()=>{showHint("FOLLOW THE STAR ROAD · READ VESPER'S CHARTS",3)}})
 const m=c2Make("mara",1.55)
 if(m){m.g.position.set(P1.x,P1.y,P1.z)
 m.g.rotation.y=-P1.a+Math.PI/2
@@ -18739,7 +18884,7 @@ if(!L.vpDone&&q.tag==="vesper"&&state==="play"&&!P.dead&&P.onGround&&VPROJ.g){L.
 const v=VPROJ.g
 v.g.visible=true
 const vp=v.g.position.clone()
-c2Scene([["VESPER QUILL","Ah. The little lantern who keeps putting my stars back.",4],["VESPER QUILL","Do you know how long it took to catch them? Every road in the dream, finally going exactly where I say.",6.2],["FLINT","Roads aren't yours to keep. People need them to get home.",3.8],["VESPER QUILL","Home is wherever I put it. Come up to my observatory, and I'll show you.",4.4]],((t,i)=>{const p=P.pos
+c2Scene([["VESPER QUILL","Ah. The little lantern who keeps putting my stars back.",4,null,"vq08"],["VESPER QUILL","Do you know how long it took to catch them? Every road in the dream, finally going exactly where I say.",6.2,null,"vq09"],["FLINT","Roads aren't yours to keep. People need them to get home.",3.8,null,"fl08"],["VESPER QUILL","Home is wherever I put it. Come up to my observatory, and I'll show you.",4.4,null,"vq10"]],((t,i)=>{const p=P.pos
 return lines4(i)==="FLINT"?[p.clone().add(V3(1.6,1.8,-3.2)),p.clone().add(V3(0,1.2,0))]:[p.clone().add(V3(-(vp.x-p.x)*.35+2,2.4,-(vp.z-p.z)*.35+2)),vp.clone().add(V3(0,2.4,0))]}),(()=>{let k=1
 const f=()=>{k-=.05
 if(VPROJ.g){VPROJ.g.g.traverse((o=>{if(o.isMesh)for(const mm of[].concat(o.material))if(mm)mm.opacity=.6*Math.max(0,k)}))}if(k>0)requestAnimationFrame(f)
@@ -18967,9 +19112,9 @@ boss.t=0
 if(st==="idle")showHint("HE NEVER STOPS · JUMP THE SHOCKWAVES · STRIKE THE CAGE WHEN HE'S DIZZY",4)}
 if(L._pre===2||!vq){go("intro")
 return}L._pre=1
-const lines=[["VESPER QUILL","Welcome to my observatory, little lantern. Mind the stars. They bite.",4.4],["FLINT","I've come for the rest of them, Vesper.",3],["VESPER QUILL","The rest? These stars are the whole map! With them in my cage, every road goes where I say, and nobody ever gets lost again.",6.6]]
-if(C2.pages>=3)lines.push(["FLINT","Nobody laughs at you again, you mean.",3],["VESPER QUILL","...You've been reading my charts.",3])
-lines.push(["VESPER QUILL","Let's see how your little lantern does against a sky full of them!",4.2])
+const lines=[["VESPER QUILL","Welcome to my observatory, little lantern. Mind the stars. They bite.",4.4,null,"vq11"],["FLINT","I've come for the rest of them, Vesper.",3,null,"fl09"],["VESPER QUILL","The rest? These stars are the whole map! With them in my cage, every road goes where I say, and nobody ever gets lost again.",6.6,null,"vq12"]]
+if(C2.pages>=3)lines.push(["FLINT","Nobody laughs at you again, you mean.",3,null,"fl10"],["VESPER QUILL","...You've been reading my charts.",3,null,"vq13"])
+lines.push(["VESPER QUILL","Let's see how your little lantern does against a sky full of them!",4.2,null,"vq14"])
 c2Scene(lines,((t,i)=>{const who=lines[i][0]
 if(i===0)return[V3(-7+t*.5,AY+3.6,ACZ+10),V3(V.x,AY+3,V.z)]
 if(who==="FLINT"){const f=P.pos
@@ -19259,7 +19404,7 @@ apple.children[1].position.y=.16
 apple.visible=false
 scene.add(apple)
 const hadApple=(()=>{try{return localStorage.getItem("wt-apple")==="1"}catch(e){return true}})()
-const lines=[["VESPER QUILL","No... no, no! My stars! My beautiful map!",3.6],["VESPER QUILL","Every road, every village... I only wanted them to stay where I put them. Where nobody could laugh.",6],["FLINT","Roads aren't for keeping. They're for going places.",3.6],["NARRATOR","One by one, the stolen stars climbed back into the sky, and the sky roads knit themselves whole again.",6],["NARRATOR",hadApple?"And Flint, at last, remembered the apple in his pocket.":"And Flint, at last, sat down to rest.",4.6],["FLINT",hadApple?"Mm. Bramble was right. It does taste better after a victory.":"Phew. What a night.",4.2],["NARRATOR","Somewhere behind the clouds, the Moon began to laugh.",4.4],["THE MOON","Ha... ha ha ha ha!",3.4]]
+const lines=[["VESPER QUILL","No... no, no! My stars! My beautiful map!",3.6,null,"vq15"],["VESPER QUILL","Every road, every village... I only wanted them to stay where I put them. Where nobody could laugh.",6,null,"vq16"],["FLINT","Roads aren't for keeping. They're for going places.",3.6,null,"fl11"],["NARRATOR","One by one, the stolen stars climbed back into the sky, and the sky roads knit themselves whole again.",6,null,"na04"],["NARRATOR",hadApple?"And Flint, at last, remembered the apple in his pocket.":"And Flint, at last, sat down to rest.",4.6],["FLINT",hadApple?"Mm. Bramble was right. It does taste better after a victory.":"Phew. What a night.",4.2],["NARRATOR","Somewhere behind the clouds, the Moon began to laugh.",4.4,null,"na05"],["THE MOON","Ha... ha ha ha ha!",3.4,null,"mt11"]]
 c2Scene(lines,((t,i)=>{const f=P.pos
 if(i<=1)return[V3(V.x+3.4,AY+3.4,V.z+7),V3(V.x,AY+2.6,V.z)]
 if(i===2)return[f.clone().add(V3(1.8,1.8,-3.2)),f.clone().add(V3(0,1.2,0))]
@@ -19288,7 +19433,7 @@ consTick(dt)
 rideTick(dt)
 telTick(dt)
 if(GIMP&&!GIMP.alive&&!RIDE2.ready){RIDE2.ready=true
-if(L.netH){L.netH.lines=[["NETTLE COGFOOT","Ha! Look at him go. Right — the shooting star's free. Hop on, it'll carry you round to the terrace.",5.4,"point"],["NETTLE COGFOOT","Hold on tight and enjoy the view!",3.4,"wave"]]
+if(L.netH){L.netH.lines=[["NETTLE COGFOOT","Ha! Look at him go. Right — the shooting star's free. Hop on, it'll carry you round to the terrace.",5.4,"point","nc11"],["NETTLE COGFOOT","Hold on tight and enjoy the view!",3.4,"wave","nc12"]]
 L.netH.said=false}showHint("NETTLE'S SHOOTING STAR IS FREE",2.4)}for(const e of IMPS)if(!e.alive&&e.star.visible){e.star.visible=false
 for(const t of e.trail)t.visible=false}if(SEC.done&&!SEC.on&&!L.arr){L.arr=1
 setTimeout((()=>banner("THE STAR-CAGE CITADEL","THE LAST CAUSEWAY")),700)}for(const p of POSTS)p.gl.material.opacity=.45+.2*Math.sin(time*2+p.ph)
@@ -19319,10 +19464,10 @@ GIMP.h=3
 GIMP.r=1.4}makeCrate("crate",-6,-84,3)
 makeCrate("lucky",6.4,-84,3)
 for(const u of[.15,.25,.45,.65,.7,.88]){const q=RIDE2.curve.getPointAt(u)
-spawnOrb(q.x,q.y+1.3,q.z)}L.maraH=npc("mara",-7,-45.2,3,Math.PI/2,1.55,[["MARA WICKMEND","Hoo! A star gate. Vesper locked the bridge with a constellation.",4.6,"talk"],["MARA WICKMEND","Watch the floor stars, little lantern. Step on them in the order they shine.",5,"point"]],{name:"MARA WICKMEND",after:()=>{CONS.taught=true
+spawnOrb(q.x,q.y+1.3,q.z)}L.maraH=npc("mara",-7,-45.2,3,Math.PI/2,1.55,[["MARA WICKMEND","Hoo! A star gate. Vesper locked the bridge with a constellation.",4.6,"talk","m402"],["MARA WICKMEND","Watch the floor stars, little lantern. Step on them in the order they shine.",5,"point","m403"]],{name:"MARA WICKMEND",after:()=>{CONS.taught=true
 consReset(true)}})
-L.netH=npc("nettle",-6.4,-74.6,3,Math.PI*.75,1.35,[["NETTLE COGFOOT","Psst! Down here! That great big Imp's squatting on my shooting star.",4.6,"talk"],["NETTLE COGFOOT","Knock him out and I'll send you up past the broken stairs. Watch his stars, he throws all three!",5.6,"point"]],{name:"NETTLE COGFOOT"})
-L.bramT=npc("bramble",2,-102.6,7.5,Math.PI,1.75,[["SIR BRAMBLE VALE","The upper stair is sealed with starlight. But this old telescope can focus a beam.",5,"talk"],["SIR BRAMBLE VALE","Spin its crank to turn it. Aim it at the seal's lens, and hold steady.",4.6,"point"]],{name:"SIR BRAMBLE VALE"})
+L.netH=npc("nettle",-6.4,-74.6,3,Math.PI*.75,1.35,[["NETTLE COGFOOT","Psst! Down here! That great big Imp's squatting on my shooting star.",4.6,"talk","nc13"],["NETTLE COGFOOT","Knock him out and I'll send you up past the broken stairs. Watch his stars, he throws all three!",5.6,"point","nc14"]],{name:"NETTLE COGFOOT"})
+L.bramT=npc("bramble",2,-102.6,7.5,Math.PI,1.75,[["SIR BRAMBLE VALE","The upper stair is sealed with starlight. But this old telescope can focus a beam.",5,"talk","br15"],["SIR BRAMBLE VALE","Spin its crank to turn it. Aim it at the seal's lens, and hold steady.",4.6,"point","br16"]],{name:"SIR BRAMBLE VALE"})
 makeCrate("check",0,-101,7.5)
 for(let i=0;i<5;i++)spawnOrb(0,8.9+i*.8,-106-i*2.2)}}else if(LV===15){Object.assign(L,{num:15,name:"TRAINING GROUNDS",start:V3(0,0,4),killY:-40,mus:LVMUS[1][0],bossMus:LVMUS[1][0],bossName:"",hemiI:1,hint:"",grade:{sat:1.06,vig:.75,tint:[1.05,1,.95]},inArena:()=>false,tg:true,openStart:true})
 ARENA={x0:-9,x1:9,z0:-900,z1:-930,cz:-915,y:0}
@@ -19946,7 +20091,7 @@ c1Bushes(BU,true)}rgDummyProto()
 rgDrawScreen()
 L.interact={pos:RG.con.pos,size:1.1,verb:"USE THE CONSOLE",near:()=>state==="play"&&!P.dead&&Math.hypot(P.pos.x-RG.con.x,P.pos.z-RG.con.z)<2.4,press:()=>rgOpen()}
 rgTapHook()}const RG_SHEET={img:null,ok:false,n:8,S:160}
-const RG_THUMB_MISSING=["cindermoth","starwarden"]
+const RG_THUMB_MISSING=[]
 function rgSheet(){if(RG_SHEET.img)return RG_SHEET
 const im=new Image
 im.onload=()=>{RG_SHEET.ok=true
@@ -20674,7 +20819,7 @@ P.jumpBuf=0
 if(P.stand&&P.stand.type==="plat")P.airPlat=P.stand
 P.stand=null
 sfx.jump()
-P.sq=.22
+try{fvSay(["f_jump1","f_jump2"],1.1,.3)}catch(e){}P.sq=.22
 for(let i=0;i<5;i++)emit(p.clone().add(V3(R(-.3,.3),.1,R(-.3,.3))),{vx:R(-1,1),vy:R(.5,1.5),life:.4,size:.4,size1:.9,color:14207160,normal:true})}if(!inp.jumpHeld&&v.y>4)v.y-=dt*30
 if(P.dashT>0)v.y=Math.max(v.y,-.5)*.6
 else{v.y-=(v.y<0?38:30)*dt*(CRS.grav||1)}v.y=Math.max(v.y,-28)
@@ -20696,7 +20841,7 @@ if(pa>pb+.02&&pb>0)continue}const c=(s.min[ax]+s.max[ax])/2
 if(p[ax]<c)p[ax]=s.min[ax]-PR-.001
 else p[ax]=s.max[ax]+PR+.001
 v[ax]=0}}crsContain(p)
-const prevY=p.y
+const prevY=p.y,vyPre=v.y,vxPre=v.x,vzPre=v.z
 p.y+=v.y*dt
 const wasGround=P.onGround
 P.onGround=false
@@ -20741,7 +20886,10 @@ s.bounces++
 sfx.bounce()
 s.sq=1}else breakCrate(s)}}}if(P.onGround&&!wasGround){P.sq=-.22
 sfx.land()
-try{landFX()}catch(e){}if(P.slam){P.slam=false
+try{landFX()}catch(e){}try{if(vyPre<-17)fvSay("f_land_big",4,.7)
+else if(FVW.air>.55){const h=Math.hypot(vxPre,vzPre)
+if(h>2){const ex=p.x+vxPre/h*.55,ez=p.z+vzPre/h*.55
+if(groundBelow(ex,ez,p.y+.3)<p.y-1.5)fvSay("f_closecall",40,.6)}}}catch(e){}if(P.slam){P.slam=false
 slamImpact()}}if(P.onGround&&!wasGround&&prevY-p.y>0)for(let i=0;i<6;i++)emit(p.clone().add(V3(R(-.4,.4),.1,R(-.4,.4))),{vx:R(-1.5,1.5),vy:R(.3,1.2),life:.45,size:.4,size1:1,color:14207160,normal:true})
 if(P.onGround){P.coyote=.12
 P.airDashed=false}if(!inBoss&&!SEC.on)L.clampP(p)
@@ -20781,7 +20929,7 @@ if(s.type==="crate")return s.kind==="iron"?"metal":"wood"
 if(s.type==="plat"||s.type==="pad")return"wood"
 if(s.type==="block"||s.type==="gate")return"stone"
 return{1:"grass",2:"stone",3:"mud",4:"wood",5:"wood",6:"wood",7:"stone",8:"stone",9:"stone"}[LV]||"grass"}function die(fell){if(P.dead)return
-P.dead=true
+if(fell)try{fvSay("f_death",2)}catch(e){}P.dead=true
 try{hapt([90,60,120])}catch(e){}if(LV!==15)P.lives--
 sfx.hurt()
 shakeT=.4
@@ -20794,7 +20942,7 @@ setTimeout((()=>{try{iris(true,.8)}catch(e){fade(1,.6)}}),fell?150:1500)
 setTimeout((()=>{if(P.lives<=0){try{setTimeout(irisOff,900)}catch(e){}gameOver()
 return}respawn()
 try{setTimeout((()=>iris(false,.95)),180)}catch(e){fade(0,.6)}}),fell?1e3:2350)}let bossRetried=false
-function restartLevel(){try{sessionStorage.setItem("wt-lives",String(P.lives))}catch(e){}goTo("retry")}function respawn(){P.hp=MAXHP
+function restartLevel(){try{sessionStorage.setItem("wt-lives",String(P.lives))}catch(e){}goTo("retry")}function respawn(){try{setTimeout((()=>fvSay("f_help",90,.35)),900)}catch(e){}P.hp=MAXHP
 clearHaz()
 chaseReset()
 if(SEC.bonus&&!inBoss){}if(inBoss)clearSummons(false)
@@ -22261,7 +22409,8 @@ Object.assign(WT_ASSETS,window.WT_C2I||{})
 window.C2I_OK=1}catch(e){}}if(typeof c2Load==="function")await c2Load(step)
 if(L.setup)L.setup()
 try{preloadMoon()
-preloadVO(LV===1?["i1","i2","i3","i4","i5","i6","i7"]:LV===9?["e1","e2","e3"]:LV===10?["b101","b102","n1","n2"]:LV===12?["m201","m202","m203","m204","m205","m206","m207","m208","m209","m210","m211","m212","m213","b201","b202","b203","b204","b205","b206","b207"]:LV===13?["b301","b302","b303","b304","b305","b306","b307","b308","b309"]:LV===14?["m401"]:[])}catch(e){}if(gateMesh){gateMesh.material=new THREE.MeshBasicMaterial({color:13148415,transparent:true,opacity:.07,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide})
+preloadVO(LV===1?["i1","i2","i3","i4","i5","i6","i7"]:LV===9?["e1","e2","e3"]:LV===10?["nar1","nar2","c4","c5","c6","c7","c8","c9","c10","b101","c12","b102","c14","nar3","n1","n2","n3","n4","n5","n6"]:LV===11?["nc07","nc08"]:LV===12?["m201","m202","m203","m204","m205","m206","m207","m208","m209","m210","m211","m212","m213","b201","b202","b203","b204","b205","b206","b207","fl01","fl02","fl03"]:LV===13?["b301","b302","b303","b304","b305","b306","b307","b308","b309","br01","br02","br03","br04","br05","br06","br07","br08","br09","br10","br11","fl04","fl05","fl06"]:LV===14?["m401","m402","m403","na04","na05","mt11","vq08","vq09","vq10","vq11","vq12","vq13","vq14","vq15","vq16","fl07","fl08","fl09","fl10","fl11","br12","br13","br14","br15","br16","nc09","nc10","nc11","nc12","nc13","nc14"]:[])
+preloadNpcVO()}catch(e){}if(gateMesh){gateMesh.material=new THREE.MeshBasicMaterial({color:13148415,transparent:true,opacity:.07,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide})
 gateMesh.scale.y=.8}step(88,"Building "+L.name.toLowerCase()+"…")
 try{v6Init()}catch(e){}populate()
 try{autoSolid()}catch(err){console.error(err)}setupSeal()
@@ -22366,12 +22515,13 @@ try{const d=document.documentElement
 if(matchMedia("(pointer:coarse)").matches&&d.requestFullscreen)d.requestFullscreen().then((()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock("landscape"))).catch((()=>{}))}catch(e){}$("title").hidden=true
 $("levelsScr").hidden=true
 $("settingsScr").hidden=true
-if(RESUME)startGame()
+try{voWarm()}catch(e){}if(RESUME)startGame()
 else if(LV===1&&GO!=="retry"){fade(1,.01)
 try{preloadVO(["i1","i2","i3","i4","i5","i6","i7"])}catch(e){}voReady(["i1","i2","i3","i4","i5","i6","i7"],5e3).then((()=>{fade(0,.4)
 playIntro((()=>{markIntro()
 startGame()}))}))}else if(LV===10&&GO!=="retry"&&window.C2I_OK){fade(1,.01)
-voReady(["nar1","nar2","c4","c5","c6","c7","c8","c9","c10","c11","c12","c13","c14","nar3"],5e3).then((()=>{fade(0,.4)
+try{preloadVO(["nar1","nar2","c4","c5","c6","c7","c8","c9","c10","b101","c12","b102","c14","nar3"])
+voWarm()}catch(e){}voReady(["nar1","nar2","c4","c5","c6","c7","c8","c9","c10","b101","c12","b102","c14","nar3"],5e3).then((()=>{fade(0,.4)
 playCh2Intro((()=>{c2MarkIntro()
 startGame()}))}))}else startGame()}function introSeen(){try{return localStorage.getItem("wt-intro")==="1"}catch(e){return!!window._introSeen}}function markIntro(){window._introSeen=1
 try{localStorage.setItem("wt-intro","1")}catch(e){}}setupFX()
