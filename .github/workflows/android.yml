@@ -70,8 +70,11 @@ jobs:
           WT_KEY_ALIAS: ${{ secrets.WT_KEY_ALIAS }}
           WT_KEY_PASSWORD: ${{ secrets.WT_KEY_PASSWORD }}
           WT_VERSION_CODE: ${{ github.run_number }}
-          WT_VERSION_NAME: 1.0.${{ github.run_number }}
         run: |
+          # the Play version name is the game's own version (WT_VERSION in the game), e.g. 1.32.0
+          V=$(grep -o "WT_VERSION=[\"']v[0-9.]*" ../shell/index.html | head -1 | sed "s/.*v//")
+          export WT_VERSION_NAME="${V:-1.0.$WT_VERSION_CODE}"
+          echo "Version name $WT_VERSION_NAME, version code $WT_VERSION_CODE"
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug bundleRelease
           ls -la app/build/outputs/apk/debug app/build/outputs/bundle/release
