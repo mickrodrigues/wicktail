@@ -299,7 +299,11 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .loader:not(.lvload)::after{background:linear-gradient(90deg,rgba(7,3,26,.88) 0%,rgba(7,3,26,.35) 42%,rgba(7,3,26,0) 68%),linear-gradient(0deg,rgba(7,3,26,.85),rgba(7,3,26,0) 38%)}
 .title-screen.splash .chBg,.title-screen.splash.ch2 .chBg{opacity:1;background-image:url(art/key.jpg)}
 .title-screen.ch2 .chBg{background-image:url(art/l14.jpg)}
-.chCard{position:absolute;inset:0;z-index:40;background-color:#07031a;background-position:center;background-repeat:no-repeat;background-size:contain,cover,cover;opacity:0;transition:opacity .35s;cursor:pointer}
+.chCard{position:absolute;inset:0;z-index:40;background-color:#07031a;background-position:center;background-repeat:no-repeat;background-size:contain,cover,cover;opacity:0;transition:opacity .25s;cursor:default;touch-action:none}
+.chBar{position:absolute;left:50%;bottom:max(14px,2.2vh);transform:translateX(-50%);width:min(46vw,520px);height:5px;border-radius:3px;background:rgba(20,10,48,.75);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,214,120,.35)}
+.chBar i{display:block;height:100%;width:100%;border-radius:3px;background:linear-gradient(90deg,#c8922e,#ffd67a);transform:scaleX(0);transform-origin:left center}
+.chBar.go i{animation:chFill 1.75s cubic-bezier(.35,.05,.4,1) forwards}
+@keyframes chFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .chCard.on{opacity:1}
 @media (max-width:820px),(max-height:440px){.logoImg{width:min(40vw,380px)}.title-screen .tLogo .logoImg{width:min(38vw,360px)}.title-screen.splash .tLogo .logoImg{width:min(50vw,440px)}}
 
@@ -5946,7 +5950,7 @@ CRS.dark=lerp(CRS.dark,CRS.darkT,Math.min(1,dt*1.6))
 if(SEC.on&&CRS.killY!=null&&state==="play"&&!P.dead&&!SEC.bonus&&P.pos.y<CRS.killY&&q&&Math.abs(crsLL(q,P.pos.x,P.pos.z)[0])<q.w/2+8){burst(P.pos.clone(),6986378,20,5,.5)
 if(AC)noise(AC.currentTime,.5,.3,"lowpass",500,sfxBus)
 die(true)}}let darkBase=null,darkSky=null
-function applyDark(){const k=CRS.dark
+function applyDark(){const k=typeof C2I!=="undefined"&&C2I.B&&C2I.B.g&&C2I.B.g.visible?0:CRS.dark
 if(!darkSky&&CRS.paths.length){darkSky=new THREE.Mesh(new THREE.SphereGeometry(70,16,10),new THREE.MeshBasicMaterial({color:262666,side:THREE.BackSide,transparent:true,opacity:0,depthWrite:false,fog:false}))
 darkSky.renderOrder=-5
 scene.add(darkSky)}if(darkSky){darkSky.visible=k>.01
@@ -5965,7 +5969,7 @@ scene.fog.far=lerp(darkBase.f,24,k)
 scene.fog.color.copy(darkBase.c).lerp(new THREE.Color(328458),k)
 const l=flint&&flint.userData.light
 if(l){l.distance=7+11*k
-l.intensity+=2.2*k}}let _crushSh=null
+l.intensity=Math.min(l.intensity+2.2*k,1.75+2.2*k+(P.castT>0?Math.min(P.castT,.45)*3.2:0))}}let _crushSh=null
 function crushShadowTex(){if(_crushSh)return _crushSh
 const c=document.createElement("canvas")
 c.width=c.height=64
@@ -6476,6 +6480,7 @@ npcTalkPress()}catch(_){}}try{P.padLantern=ph("lantern")
 P.padJump=ph("jump")}catch(_){}if(pe("dash"))doDash()
 if(pe("pause"))togglePause()
 return out}if(CINE.on){HOLD.pad=now[0]?1:0
+return out}if(window.CHLOAD){PAD.prevAny=now
 return out}if(window._anyBtn&&now.some(((v,i)=>v&&!(PAD.prevAny||[])[i]))){PAD.prevAny=now
 window._anyBtn()
 return out}PAD.prevAny=now
@@ -9431,7 +9436,8 @@ if(qg){const up=()=>{document.getElementById("pmQuit").hidden=qg.hidden}
 new MutationObserver(up).observe(qg,{attributes:true})
 up()}new MutationObserver(paperSync).observe(document.getElementById("tbTabs"),{attributes:true,subtree:true})
 paperSync()
-addEventListener("keydown",(e=>{if(!T.hidden&&!T.classList.contains("splash")&&document.querySelectorAll(".screen:not([hidden])").length===1){if(mnKeys(document.getElementById("mList"),e))e.preventDefault()}const pz=document.getElementById("pause")
+addEventListener("keydown",(e=>{if(window.CHLOAD){e.preventDefault()
+return}if(!T.hidden&&!T.classList.contains("splash")&&document.querySelectorAll(".screen:not([hidden])").length===1){if(mnKeys(document.getElementById("mList"),e))e.preventDefault()}const pz=document.getElementById("pause")
 if(pz&&!pz.hidden&&document.getElementById("settingsScr").hidden){if(mnKeys(pz.querySelector(".nList"),e))e.preventDefault()}}))
 const pz=document.getElementById("pause")
 const note=document.createElement("div")
@@ -12312,7 +12318,9 @@ const s=o.getWorldScale(new THREE.Vector3)
 return g.boundingSphere.radius*Math.max(s.x,s.y,s.z)}function zfRetile(o){const g=o.geometry,p=g.parameters||{}
 const map=zfMats(o)[0]&&zfMats(o)[0].map
 if(!map||!p.width||!p.height)return
-const rx=map.repeat.x||1,ry=map.repeat.y||1
+{const pa=g.attributes&&g.attributes.position
+if(!pa)return
+for(let i=0;i<pa.count;i++)if(Math.abs(pa.getZ(i))>1e-4)return}const rx=map.repeat.x||1,ry=map.repeat.y||1
 const perX=p.width/rx,perY=p.height/ry
 const nX=Math.max(1,Math.round(4)),nY=nX
 const tw=perX*nX,th=perY*nY
@@ -21662,8 +21670,8 @@ window.wtBack=()=>{try{const vis=id=>{const e=$(id)
 return!!(e&&!e.hidden)}
 if(window.__uiBack&&window.__uiBack())return"ok"
 if(vis("supToast")){$("supToast").hidden=true
-return"ok"}if(vis("chCard")){$("chCard").click()
-return"ok"}if(vis("settingsScr")){const b=document.querySelector("#settingsScr [data-close]")
+return"ok"}if(vis("chCard"))return"ok"
+if(vis("settingsScr")){const b=document.querySelector("#settingsScr [data-close]")
 if(b)b.click()
 else $("settingsScr").hidden=true
 if(state==="paused")$("pause").hidden=false
@@ -21697,14 +21705,27 @@ const CHN={1:"CHAPTER 1 · THE MOON'S TEETH",2:"CHAPTER 2 · THE STOLEN STARS"}
 function chTarget(c){return c===2?Math.max(10,Math.min(MAXLV,UNLOCK)):Math.min(9,MAXLV,UNLOCK)}function showChCard(c){const k=$("chCard")
 if(!k)return
 k.style.backgroundImage=`url(art/ch${c}.jpg),linear-gradient(rgba(7,3,26,.72),rgba(7,3,26,.72)),url(art/ch${c}.jpg)`
+let bar=k.querySelector(".chBar")
+if(!bar){bar=document.createElement("div")
+bar.className="chBar"
+bar.innerHTML="<i></i>"
+k.appendChild(bar)}const f=bar.firstChild
 k.hidden=false
+bar.classList.remove("go")
 void k.offsetWidth
+bar.classList.add("go")
 k.classList.add("on")
+k.onclick=null
+window.CHLOAD=true
 clearTimeout(k._t)
-const off=()=>{k.classList.remove("on")
-setTimeout((()=>{if(!k.classList.contains("on"))k.hidden=true}),380)}
-k.onclick=off
-k._t=setTimeout(off,1700)}function menuCh(c){const ch2ok=UNLOCK>=10
+clearTimeout(k._t2)
+const done=()=>{clearTimeout(k._t)
+f.onanimationend=null
+k._t=setTimeout((()=>{k.classList.remove("on")
+k._t2=setTimeout((()=>{if(!k.classList.contains("on")){k.hidden=true
+window.CHLOAD=false}}),300)}),180)}
+f.onanimationend=done
+k._t=setTimeout(done,2400)}function menuCh(c){const ch2ok=UNLOCK>=10
 if(c===2&&!ch2ok)c=1
 CHSEL=c
 document.querySelectorAll("#tbTabs .tbTab").forEach((b=>{const k=+b.dataset.ch
@@ -22195,7 +22216,7 @@ lan.rotation.x=lan.userData.sw+Math.sin(time*7)*.08*Math.min(1,sp/3)
 flint.userData.light.position.copy(lan.position)
 {const fl=flint.userData.light
 fl.distance=9.5
-fl.intensity=1.55+Math.sin(time*11.3)*.14+Math.sin(time*27.7+1.3)*.08+Math.sin(time*4.1)*.06+(P.castT>0?P.castT*3.2:0)
+fl.intensity=1.55+Math.sin(time*11.3)*.14+Math.sin(time*27.7+1.3)*.08+Math.sin(time*4.1)*.06+(P.castT>0?Math.min(P.castT,.45)*3.2:0)
 fl.color.setHSL(.085+Math.sin(time*7.7)*.006,1,.6)}if(Math.random()<dt*10)emit(lan.position.clone(),{vx:R(-.3,.3),vy:R(.4,1.1),life:R(.4,.8),size:.12,size1:.02,color:16758858})
 let gy=groundBelow(P.pos.x,P.pos.z,P.pos.y+.1)
 if(SEC.on&&CRS.paths&&CRS.paths.length){const ct=crsTop(P.pos.x,P.pos.z)
