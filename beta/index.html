@@ -461,6 +461,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   <div class="srow"><label>Glow effects</label><button id="setGlow" class="tog glass" type="button" aria-pressed="true">ON</button></div>
   <div class="srow"><label>Draw distance</label><button id="setDraw" class="tog glass" type="button">FAR</button></div>
   <div class="srow"><label>Frame rate limit</label><button id="setCap" class="tog glass" type="button">UNLIMITED</button></div>
+  <div class="srow"><label>Battery saver<span class="sDesc">30 FPS and lighter effects, so your phone stays cooler</span></label><button id="setBSave" class="tog glass" type="button" aria-pressed="false">OFF</button></div>
   <div class="srow"><label for="setFov">Field of view <b id="setFovV" class="sval">56°</b></label><input id="setFov" type="range" min="50" max="90" step="1" value="56"></div>
   <div class="srow"><label>Reduce effects<span class="sDesc">Less screen shake and no bright flashes</span></label><button id="setLowFx" class="tog glass" type="button" aria-pressed="false">OFF</button></div>
   <div class="srow"><label>Retro wobble<span class="sDesc">Shaky old-console vertices · next level load</span></label><button id="setWobble" class="tog glass" type="button" aria-pressed="false">OFF</button></div>
@@ -7284,7 +7285,7 @@ const fps=AUTO.n/AUTO.t
 AUTO.t=0
 AUTO.n=0
 if(AUTO.cool>0)return
-const target=Math.min(SET.cap||(GFX_MOB?60:999),AUTO.hz)*.88,floor=GFX_MOB?.8:.6
+const target=Math.min(capV()||(GFX_MOB?60:999),AUTO.hz)*.88,floor=GFX_MOB?.8:.6
 if(fps<target){AUTO.slow++
 if(AUTO.res>floor){AUTO.res=Math.max(floor,AUTO.res-.1)
 applyGfx()
@@ -7296,8 +7297,9 @@ if(fps>target*1.08&&AUTO.res<1){AUTO.res=Math.min(1,AUTO.res+.05)
 applyGfx()
 AUTO.cool=5}}}function gfxMobFx(){try{if(AUTO.fx>=1&&composer){for(const rt of[composer.renderTarget1,composer.renderTarget2])if(rt&&rt.samples){rt.samples=0
 rt.dispose()}}if(AUTO.fx>=2&&composer){composer=null
-bloomPass=null}}catch(e){}}const FCAP={last:0,acc:0}
-function capSkip(){const c=SET.cap||0
+bloomPass=null}}catch(e){}}function capV(){if(typeof state!=="undefined"&&state==="paused")return 30
+return SET.bsave?30:SET.cap||0}const FCAP={last:0,acc:0}
+function capSkip(){const c=capV()
 if(!c)return false
 const n=performance.now()
 const d=FCAP.last?n-FCAP.last:1e3
@@ -7323,7 +7325,7 @@ $("setResV").textContent=au?"AUTO":r+"%"
 setTog("setGlow",SET.glow)
 $("setDraw").textContent=DL[SET.draw||"far"]
 $("setCap").textContent=SET.cap?SET.cap+" FPS":"UNLIMITED"
-$("setFov").value=SET.fov||56
+try{setTog("setBSave",!!SET.bsave)}catch(e){}$("setFov").value=SET.fov||56
 $("setFovV").textContent=(SET.fov||56)+"°"
 setTog("setFpsShow",!!SET.fpsShow)
 try{setTog("setVibe",SET.vibe!==false)}catch(e){}$("setVoice").value=Math.round((SET.voice==null?1:SET.voice)*100)}
@@ -7352,7 +7354,11 @@ $("setCap").addEventListener("click",(()=>{const i=CAPS.indexOf(SET.cap||0)
 SET.cap=CAPS[(i+1)%CAPS.length]
 saveSet()
 sync()}))
-$("setFov").addEventListener("input",(e=>{SET.fov=+e.target.value
+try{$("setBSave").addEventListener("click",(()=>{SET.bsave=!SET.bsave
+saveSet()
+try{composer=null
+bloomPass=null
+applyGfx()}catch(e){}sync()}))}catch(e){}$("setFov").addEventListener("input",(e=>{SET.fov=+e.target.value
 saveSet()
 resize()
 sync()}))
@@ -8655,7 +8661,14 @@ try{blip(700,1100,.15,"sine",.035)}catch(e){}}if(pl.k<.45&&pl.s.alive){const on=
 if(on){pl.linger=.6
 pl.k=.5}else pl.s.alive=false}pl.mat.opacity=.12+pl.k*.88
 pl.mat.depthWrite=pl.k>.8
-pl.mat.color.setRGB(.6+pl.k*.4,.6+pl.k*.35,.75+pl.k*.15)}}function headLook(head,hf,dx,dy,dz,k){const fx=Math.sin(P.face),fz=Math.cos(P.face)
+pl.mat.color.setRGB(.6+pl.k*.4,.6+pl.k*.35,.75+pl.k*.15)}}function flintHeadReset(){if(!flint)return
+const head=flint.userData.headB||(flint.userData.headB=flint.getObjectByName("Head"))
+if(!head)return
+const u=head.userData
+if(!u.baseQ){u.baseQ=new THREE.Quaternion
+u.lookQ=new THREE.Quaternion}if(u.looked&&head.quaternion.equals(u.lookQ))head.quaternion.copy(u.baseQ)
+u.baseQ.copy(head.quaternion)
+u.looked=false}function headLook(head,hf,dx,dy,dz,k){const fx=Math.sin(P.face),fz=Math.cos(P.face)
 let yaw=Math.atan2(dx*fz-dz*fx,dx*fx+dz*fz)
 const h=Math.hypot(dx,dz)
 let pit=Math.atan2(dy,Math.max(.01,h))
@@ -8663,7 +8676,10 @@ if(!isFinite(yaw)||!isFinite(pit)||!isFinite(P.face))return
 yaw=Math.max(-.87,Math.min(.87,yaw))
 pit=Math.max(-.44,Math.min(.44,pit))
 const a=P.face+yaw
-wrAim(head,hf,Math.sin(a)*Math.cos(pit),Math.sin(pit),Math.cos(a)*Math.cos(pit),Math.min(.5,k))}const FF={face:0,lean:0,skidT:0,lastFace:0,idleT:0,yawnT:0,wob:0,look:0,lookT:null,dark:[4,6,7,10,12].includes(typeof LV!=="undefined"?LV:0)}
+wrAim(head,hf,Math.sin(a)*Math.cos(pit),Math.sin(pit),Math.cos(a)*Math.cos(pit),Math.min(.5,k))
+const u=head.userData
+if(u.lookQ){u.lookQ.copy(head.quaternion)
+u.looked=true}}const FF={face:0,lean:0,skidT:0,lastFace:0,idleT:0,yawnT:0,wob:0,look:0,lookT:null,dark:[4,6,7,10,12].includes(typeof LV!=="undefined"?LV:0)}
 function angDiff(a,b){let d=a-b
 while(d>Math.PI)d-=Math.PI*2
 while(d<-Math.PI)d+=Math.PI*2
@@ -12358,8 +12374,8 @@ m.polygonOffset=true
 m.polygonOffsetFactor=-1
 m.polygonOffsetUnits=-4}return}if(t.indexOf("Plane")===0&&ms[0].map&&Math.max(ms[0].map.repeat.x,ms[0].map.repeat.y)>6)try{zfRetile(o)}catch(e){}const overlay=ms[0].transparent&&ms[0].depthWrite===false
 for(const m of ms){m.polygonOffset=true
-m.polygonOffsetFactor=overlay?-2:2
-m.polygonOffsetUnits=overlay?-8:8}if(o.userData.zfBig)(ZF.big=ZF.big||new Set).add(o.userData.zfBig)}function zfScanFloors(){const rc=new THREE.Raycaster
+m.polygonOffsetFactor=overlay?-1:1
+m.polygonOffsetUnits=overlay?-4:4}if(o.userData.zfBig)(ZF.big=ZF.big||new Set).add(o.userData.zfBig)}function zfScanFloors(){const rc=new THREE.Raycaster
 const down=new THREE.Vector3(0,-1,0)
 const pts=[]
 try{for(const pa of CRS.paths||[])for(const q of pa.pts){for(const l of[-.35,0,.35]){const e=crsAt(pa,q.s,l*q.w)
@@ -12404,13 +12420,8 @@ if(C2I.bl0!=null&&bloomPass)bloomPass.strength=C2I.bl0
 C2I.hemi0=null
 if(flint)flint.rotation.x=0}}catch(e){}ZF.t-=dt
 if(ZF.t<=0){ZF.t=3
-try{zfAll()}catch(e){}const mv=!ZF.lp||Math.hypot(P.pos.x-ZF.lp.x,P.pos.z-ZF.lp.z)>5
-if(mv&&state==="play"&&!P.dead)try{ZF.lp={x:P.pos.x,z:P.pos.z}
-const pts=[]
-for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)pts.push([P.pos.x+i*2.5,P.pos.y,P.pos.z+j*2.5])
-zfScanPts(pts)}catch(e){}}if(ZF.big)for(const t of ZF.big){if(Math.abs(t.offset.x)>1)t.offset.x%=1
-if(Math.abs(t.offset.y)>1)t.offset.y%=1}if(typeof inBoss!=="undefined"&&inBoss&&!ZF.boss){ZF.boss=true
-try{zfScanFloors()}catch(e){}}}function wkPostLevel(){try{const ck=crates.filter((s=>s.kind==="check"&&s.alive!==false))
+try{zfAll()}catch(e){}}if(ZF.big)for(const t of ZF.big){if(Math.abs(t.offset.x)>1)t.offset.x%=1
+if(Math.abs(t.offset.y)>1)t.offset.y%=1}}function wkPostLevel(){try{const ck=crates.filter((s=>s.kind==="check"&&s.alive!==false))
 const keep=[]
 let gone=0
 for(const s of ck){const p=s.obj.position
@@ -21932,8 +21943,10 @@ if(!THREE.EffectComposer||!THREE.UnrealBloomPass||!THREE.RenderPass||!THREE.Shad
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6))
 const w=innerWidth,h=innerHeight,pr=renderer.getPixelRatio()
 let rt
-if(renderer.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget){rt=new THREE.WebGLMultisampleRenderTarget(w*pr,h*pr,{format:THREE.RGBAFormat})
-rt.samples=matchMedia("(pointer:coarse)").matches?2:4}composer=new THREE.EffectComposer(renderer,rt)
+const rtO={format:THREE.RGBAFormat,depthBuffer:true,stencilBuffer:true}
+if(renderer.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget){rt=new THREE.WebGLMultisampleRenderTarget(w*pr,h*pr,rtO)
+rt.samples=SET.bsave?0:matchMedia("(pointer:coarse)").matches?2:4}else rt=new THREE.WebGLRenderTarget(w*pr,h*pr,Object.assign({minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter},rtO))
+composer=new THREE.EffectComposer(renderer,rt)
 composer.addPass(new THREE.RenderPass(scene,camera))
 bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(w/2,h/2),.17,.4,.9)
 composer.addPass(bloomPass)
@@ -22212,7 +22225,7 @@ actions.jump.timeScale=1.3}{const jd=actions.jump.getClip().duration*.47
 if(actions.jump.time>jd)actions.jump.time=jd}}else if(sp>1.2&&!L.riding){if(P.walk&&actions.walk){playAct("walk",.15)
 actions.walk.timeScale=1}else{playAct("run",.12)
 actions.run.timeScale=.6+sp/7.2*.6}}else playAct("idle",.2)}mixer.update(dt)
-try{flintArm()}catch(e){}try{flintFeel(dt)}catch(e){window.__ffErr=String(e).slice(0,200)}const lan=flint.userData.lan
+try{flintHeadReset()}catch(e){}try{flintArm()}catch(e){}try{flintFeel(dt)}catch(e){window.__ffErr=String(e).slice(0,200)}const lan=flint.userData.lan
 const fd=V3(Math.sin(P.face),0,Math.cos(P.face))
 if(flint.userData.hand){flint.updateMatrixWorld()
 flint.userData.hand.getWorldPosition(lan.position)
