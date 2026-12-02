@@ -12457,7 +12457,36 @@ if(flint)flint.rotation.x=0}}catch(e){}if(ZF_OFF)return
 ZF.t-=dt
 if(ZF.t<=0){ZF.t=3
 try{zfAll()}catch(e){}}if(ZF.big)for(const t of ZF.big){if(Math.abs(t.offset.x)>1)t.offset.x%=1
-if(Math.abs(t.offset.y)>1)t.offset.y%=1}}function wkPostLevel(){try{const ck=crates.filter((s=>s.kind==="check"&&s.alive!==false))
+if(Math.abs(t.offset.y)>1)t.offset.y%=1}}const LQ={tex:[],next:0}
+function lqScan(){const moving=new Set
+try{for(const it of CRS.items||[])if(it&&it.m)moving.add(it.m)}catch(e){}const sheets=[]
+scene.traverse((o=>{if(!o.isMesh||!o.geometry||o.isSkinnedMesh||moving.has(o))return
+const m=Array.isArray(o.material)?o.material[0]:o.material
+if(!m||!m.isMeshBasicMaterial||!m.map)return
+if(zfWorldR(o)<30)return
+o.updateMatrixWorld()
+const g=o.geometry,na=g.attributes&&g.attributes.normal
+const n=na?new THREE.Vector3(na.getX(0),na.getY(0),na.getZ(0)):new THREE.Vector3(0,0,1)
+n.transformDirection(o.matrixWorld)
+if(Math.abs(n.y)<.95)return
+if(!g.boundingBox)g.computeBoundingBox()
+const box=g.boundingBox.clone().applyMatrix4(o.matrixWorld)
+sheets.push({o,m,box,y:(box.min.y+box.max.y)/2})
+const t=m.map
+if(!t.__lq){t.__lq={x:t.offset.x,y:t.offset.y}
+LQ.tex.push(t)}}))
+const ov=(a,b)=>Math.max(0,Math.min(a.max.x,b.max.x)-Math.max(a.min.x,b.min.x))*Math.max(0,Math.min(a.max.z,b.max.z)-Math.max(a.min.z,b.min.z))
+for(const T of sheets){if(!T.m.transparent||!T.o.visible)continue
+const ta=(T.box.max.x-T.box.min.x)*(T.box.max.z-T.box.min.z)
+for(const B of sheets){if(B===T||!B.o.visible)continue
+const dy=T.y-B.y
+const over=!B.m.transparent&&dy>=-.02&&dy<=.3,under=B.m.transparent&&-dy>.05&&-dy<=3
+if((over||under)&&ov(T.box,B.box)>ta*.5){T.o.visible=false
+T.o.userData.lqHid=1
+break}}}}function lqTick(){const now=performance.now()
+if(now>LQ.next){LQ.next=now+3e3
+try{lqScan()}catch(e){window.__lqErr=String(e).slice(0,160)}}for(const t of LQ.tex){t.offset.x=t.__lq.x
+t.offset.y=t.__lq.y}}function wkPostLevel(){try{const ck=crates.filter((s=>s.kind==="check"&&s.alive!==false))
 const keep=[]
 let gone=0
 for(const s of ck){const p=s.obj.position
@@ -21988,7 +22017,7 @@ bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(w/2,h/2),.17,.4,.9)
 composer.addPass(bloomPass)
 composer.addPass(new THREE.ShaderPass(FinalShader))
 composer.setSize(w,h)}catch(e){composer=null}}function draw(){const sc=MENU.on&&MENU.scene?MENU.scene:scene
-if(!MENU.on)applyDark()
+if(!MENU.on)try{lqTick()}catch(e){}if(!MENU.on)applyDark()
 if(composer){try{if(composer.passes[0].scene!==sc)composer.passes[0].scene=sc
 composer.render()
 return}catch(e){composer=null}}renderer.render(sc,camera)}const motes=[]
