@@ -12369,12 +12369,13 @@ if(t!=="PlaneGeometry"&&t!=="CircleGeometry"&&t!=="RingGeometry"&&t!=="PlaneBuff
 const r=zfWorldR(o)
 const ms=zfMats(o)
 if(!ms[0])return
-if(r<30){for(const m of ms){if(m.polygonOffset&&m.polygonOffsetUnits<0)continue
+if(r<30){for(const m of ms){if(m.userData.zfD||m.polygonOffset&&m.polygonOffsetUnits<0)continue
+m.userData.zfD=1
 m.polygonOffset=true
-m.polygonOffsetFactor=-1
-m.polygonOffsetUnits=-4}return}if(t.indexOf("Plane")===0&&ms[0].map&&Math.max(ms[0].map.repeat.x,ms[0].map.repeat.y)>6)try{zfRetile(o)}catch(e){}const overlay=ms[0].transparent&&ms[0].depthWrite===false
+m.polygonOffsetFactor=0
+m.polygonOffsetUnits=-6}return}if(t.indexOf("Plane")===0&&ms[0].map&&Math.max(ms[0].map.repeat.x,ms[0].map.repeat.y)>6)try{zfRetile(o)}catch(e){}const overlay=ms[0].transparent&&ms[0].depthWrite===false
 for(const m of ms){m.polygonOffset=true
-m.polygonOffsetFactor=overlay?-1:1
+m.polygonOffsetFactor=0
 m.polygonOffsetUnits=overlay?-4:4}if(o.userData.zfBig)(ZF.big=ZF.big||new Set).add(o.userData.zfBig)}function zfScanFloors(){const rc=new THREE.Raycaster
 const down=new THREE.Vector3(0,-1,0)
 const pts=[]
@@ -12410,9 +12411,41 @@ if(!lifted.has(small)){lifted.add(small)
 small.position.y+=.035
 small.updateMatrixWorld(true)}for(const m of zfMats(big)){if(m.polygonOffset)continue
 m.polygonOffset=true
-m.polygonOffsetFactor=1
+m.polygonOffsetFactor=0
 m.polygonOffsetUnits=4}}}ZF.pairs=(ZF.pairs||0)+pairs
-window.__zf={pts:pts.length,pairs:ZF.pairs,lifted:lifted.size}}function zfAll(){scene.traverse(zfMesh)}function zfInit(){try{wkPostLevel()}catch(e){}try{camera.near=.3
+window.__zf={pts:pts.length,pairs:ZF.pairs,lifted:lifted.size}}function zfLiquids(){const sheets=[]
+const moving=new Set
+try{for(const it of CRS.items||[])if(it&&it.m)moving.add(it.m)}catch(e){}scene.traverse((o=>{if(!o.isMesh||o.isSkinnedMesh||!o.geometry||o.userData.zfHid)return
+const m=Array.isArray(o.material)?o.material[0]:o.material
+if(!m||!m.isMeshBasicMaterial||!m.map)return
+const g=o.geometry
+if(zfWorldR(o)<30)return
+o.updateMatrixWorld()
+const na=g.attributes&&g.attributes.normal
+const n=na?new THREE.Vector3(na.getX(0),na.getY(0),na.getZ(0)):new THREE.Vector3(0,0,1)
+n.transformDirection(o.matrixWorld)
+if(Math.abs(n.y)<.95)return
+if(!g.boundingBox)g.computeBoundingBox()
+const box=g.boundingBox.clone().applyMatrix4(o.matrixWorld)
+sheets.push({o,m,box,y:(box.min.y+box.max.y)/2})
+const t=m.map
+const done=ZF.fT||(ZF.fT=new WeakSet)
+if(!done.has(t)){done.add(t)
+t.magFilter=THREE.LinearFilter
+t.minFilter=THREE.LinearMipmapLinearFilter
+t.generateMipmaps=true
+t.anisotropy=Math.max(t.anisotropy||1,typeof ANISO!=="undefined"?ANISO:4)
+t.needsUpdate=true}}))
+const ov=(a,b)=>Math.max(0,Math.min(a.max.x,b.max.x)-Math.max(a.min.x,b.min.x))*Math.max(0,Math.min(a.max.z,b.max.z)-Math.max(a.min.z,b.min.z))
+for(const T of sheets){if(!T.m.transparent||!T.o.visible||moving.has(T.o))continue
+const ta=(T.box.max.x-T.box.min.x)*(T.box.max.z-T.box.min.z)
+for(const B of sheets){if(B===T||B.m.transparent||!B.o.visible)continue
+const dy=T.y-B.y
+if(dy<-.02||dy>.3)continue
+if(ov(T.box,B.box)>ta*.5){T.o.visible=false
+T.o.userData.zfHid=1
+break}}}ZF.liq=sheets.length}function zfAll(){scene.traverse(zfMesh)
+try{zfLiquids()}catch(e){window.__zfLErr=String(e).slice(0,160)}}function zfInit(){try{wkPostLevel()}catch(e){}try{camera.near=.3
 camera.updateProjectionMatrix()}catch(e){}try{zfAll()}catch(e){}try{zfScanFloors()
 ZF.scanned=true}catch(e){window.__zfErr=String(e)}}function zfTick(dt){try{if(typeof C2I!=="undefined"&&C2I.hemi0!=null&&!(CINE&&CINE.on)){hemi.intensity=C2I.hemi0
 dirL.intensity=C2I.dir0
